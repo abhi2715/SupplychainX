@@ -1,0 +1,44 @@
+# Copy .env.example to .env first.   docker compose up --build   ->  http://localhost:8080
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-supplychainx}
+      POSTGRES_USER: ${POSTGRES_USER:-supplychainx}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      target: backend
+    environment:
+      # Use a URL-safe password (letters and digits) because it is embedded in this URL.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-supplychainx}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-supplychainx}
+      WRITE_API_KEY: ${WRITE_API_KEY:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

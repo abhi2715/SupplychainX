@@ -1,0 +1,23 @@
+# Render Blueprint: one Docker web service (API + UI) and one managed PostgreSQL database.
+# Dashboard -> New -> Blueprint -> select this repository.
+databases:
+  - name: supplychainx-db
+    plan: free
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: supplychainx
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: supplychainx-db
+          property: connectionString
+      - key: WRITE_API_KEY        # protects the only write endpoint on a public URL
+        generateValue: true
+      - key: SEED_DEMO_DATA
+        value: "true"
